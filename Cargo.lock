@@ -806,7 +806,7 @@ dependencies = [
 
 [[package]]
 name = "tracen"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "tracen_analytics",
  "tracen_catalog",
@@ -823,7 +823,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_analytics"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "chrono",
  "serde",
@@ -832,7 +832,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_catalog"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "chrono",
  "serde",
@@ -842,7 +842,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_dsl"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -851,7 +851,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_engine"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -863,7 +863,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_eval"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -874,7 +874,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_export"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -883,7 +883,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_ffi"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "serde_json",
  "tracen_ffi_core",
@@ -891,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_ffi_core"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -904,7 +904,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_ir"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "blake3",
  "chrono",
@@ -915,7 +915,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_pack"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "chrono",
  "serde",
@@ -931,7 +931,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_pack_codegen"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "handlebars",
  "serde",

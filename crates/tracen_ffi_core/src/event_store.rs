@@ -3,10 +3,11 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeMap, path::Path, time::Duration};
+use std::{collections::BTreeMap, num, path::Path, time::Duration};
 pub use tracen_export::GenericEventRecord;
 
 pub mod commands;
+pub mod compatibility;
 pub mod migration;
 
 /// Producers publish through [`Self::execute_command`]. Migration callbacks are
@@ -50,63 +51,75 @@ fn error(error: impl std::fmt::Display) -> String {
 
 impl EventStore {
     pub fn open(path: &Path) -> Result<Self, String> {
-        let connection = Connection::open(path).map_err(error)?;
+        Self::open_with_host_versions(path, &[])
+    }
+
+    /// Open a store whose application format is explicitly known to this host.
+    /// Untagged stores are still opened and migrated by the core.
+    /// This checks compatibility at open time. The host must close incompatible
+    /// readers and writers before advancing its format.
+    pub fn open_with_host_versions(
+        path: &Path,
+        supported_host_versions: &[num::NonZeroU16],
+    ) -> Result<Self, String> {
+        let mut connection = Connection::open(path).map_err(error)?;
         connection
             .busy_timeout(Duration::from_secs(5))
             .map_err(error)?;
+        let version = compatibility::inspect(&connection, supported_host_versions)?;
         connection
             .pragma_update(None, "journal_mode", "WAL")
             .map_err(error)?;
         connection
             .pragma_update(None, "synchronous", "FULL")
             .map_err(error)?;
-        let version: i64 = connection
-            .pragma_query_value(None, "user_version", |row| row.get(0))
-            .map_err(error)?;
-        if version > 3 {
-            return Err("event store schema is newer than this host".into());
-        }
-        if version < 3 {
-            // Another connection may finish migration while this one waits.
-            connection.execute_batch("BEGIN IMMEDIATE").map_err(error)?;
-            let version: i64 = connection
-                .pragma_query_value(None, "user_version", |row| row.get(0))
+        if version.core < compatibility::CURRENT_CORE_VERSION {
+            // Recheck under the write lock if another connection upgraded the file.
+            let transaction = connection
+                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
                 .map_err(error)?;
-            if version > 3 {
-                return Err("event store schema is newer than this host".into());
+            let version = compatibility::inspect(&transaction, supported_host_versions)?;
+            if version.core == 0 {
+                transaction.execute_batch(
+                    "CREATE TABLE IF NOT EXISTS store_state(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+                     CREATE TABLE IF NOT EXISTS store_events (
+                         event_id TEXT PRIMARY KEY,tracker_id TEXT NOT NULL,ts INTEGER NOT NULL,
+                         indexed_at INTEGER NOT NULL,payload TEXT NOT NULL,meta TEXT NOT NULL);
+                     CREATE INDEX IF NOT EXISTS store_events_by_time
+                         ON store_events(tracker_id,indexed_at,event_id);",
+                ).map_err(error)?;
             }
-            if version == 0 {
-                connection.execute_batch(
-            "             CREATE TABLE IF NOT EXISTS store_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-             CREATE TABLE IF NOT EXISTS store_events (
-                 event_id TEXT PRIMARY KEY, tracker_id TEXT NOT NULL, ts INTEGER NOT NULL, indexed_at INTEGER NOT NULL,
-                 payload TEXT NOT NULL, meta TEXT NOT NULL);
-             CREATE INDEX IF NOT EXISTS store_events_by_time ON store_events(tracker_id, indexed_at, event_id);
-             PRAGMA user_version=1;
-             "
-        ).map_err(error)?;
+            if version.core < 2 {
+                transaction.execute_batch(
+                    "INSERT OR IGNORE INTO store_state(key,value) VALUES('_store_id',json_quote(lower(hex(randomblob(16)))));
+                     INSERT OR IGNORE INTO store_state(key,value) VALUES('_revision_counter','0');
+                     CREATE TABLE IF NOT EXISTS store_operations (
+                         tracker_id TEXT NOT NULL, operation_id TEXT NOT NULL, intent TEXT NOT NULL,
+                         status TEXT NOT NULL CHECK(status IN ('pending','accepted','rejected')),
+                         expected_revision TEXT, result TEXT, revision TEXT,
+                         PRIMARY KEY(tracker_id,operation_id));
+                     CREATE INDEX IF NOT EXISTS store_pending_operations
+                         ON store_operations(tracker_id,operation_id) WHERE status='pending';",
+                ).map_err(error)?;
             }
-            if version < 2 {
-                connection.execute_batch(
-                "                 INSERT OR IGNORE INTO store_state(key,value) VALUES('_store_id',json_quote(lower(hex(randomblob(16)))));
-                 INSERT OR IGNORE INTO store_state(key,value) VALUES('_revision_counter','0');
-                 CREATE TABLE IF NOT EXISTS store_operations (
-                     tracker_id TEXT NOT NULL, operation_id TEXT NOT NULL, intent TEXT NOT NULL,
-                     status TEXT NOT NULL CHECK(status IN ('pending','accepted','rejected')),
-                     expected_revision TEXT, result TEXT, revision TEXT,
-                     PRIMARY KEY(tracker_id,operation_id));
-                 CREATE INDEX IF NOT EXISTS store_pending_operations ON store_operations(tracker_id,operation_id) WHERE status='pending';
-                 PRAGMA user_version=2;
-                 "
-            ).map_err(error)?;
+            if version.core < 3 {
+                transaction.execute_batch(
+                    "ALTER TABLE store_operations ADD COLUMN delivered INTEGER NOT NULL DEFAULT 0 CHECK(delivered IN (0,1));
+                     CREATE INDEX store_undelivered_operations
+                         ON store_operations(tracker_id,operation_id) WHERE delivered=0;",
+                ).map_err(error)?;
             }
-            if version < 3 {
-                connection.execute_batch("                ALTER TABLE store_operations ADD COLUMN delivered INTEGER NOT NULL DEFAULT 0 CHECK(delivered IN (0,1));
-                CREATE INDEX store_undelivered_operations ON store_operations(tracker_id,operation_id) WHERE delivered=0;
-                PRAGMA user_version=3;
-                ").map_err(error)?;
-            }
-            connection.execute_batch("COMMIT").map_err(error)?;
+            let migrated = compatibility::SchemaVersion {
+                core: compatibility::CURRENT_CORE_VERSION,
+                host: version.host,
+            };
+            transaction
+                .pragma_update(None, "user_version", migrated.encode())
+                .map_err(error)?;
+            transaction.commit().map_err(error)?;
+        } else {
+            // Journal setup may wait for another connection to commit a format change.
+            compatibility::inspect(&connection, supported_host_versions)?;
         }
         Ok(Self(connection))
     }

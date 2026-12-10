@@ -1,3 +1,9 @@
+## [2.1.0] - 2026-12-11
+
+### Changes
+
+- feat(tracen_ffi_core): support versioned host database formats (#9)
+
 ## [0.1.7] - 2026-05-23
 
 ### Changes

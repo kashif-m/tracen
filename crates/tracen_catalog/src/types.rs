@@ -1,11 +1,9 @@
 //! Catalog types - Domain-agnostic catalog data structures
 
-use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
-use tracen_ir::Timestamp;
+use std::collections;
 
 /// Unique identifier for catalog entries
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct CatalogId(String);
 
 impl CatalogId {
@@ -30,7 +28,7 @@ impl std::fmt::Display for CatalogId {
 }
 
 /// Catalog version (semver-like)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CatalogVersion {
     pub major: u32,
     pub minor: u32,
@@ -74,7 +72,7 @@ impl std::fmt::Display for CatalogVersion {
 }
 
 /// Source of catalog entry
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EntrySource {
     /// Bundled with application
@@ -94,7 +92,7 @@ impl EntrySource {
 }
 
 /// A catalog entry (domain-agnostic)
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CatalogEntry {
     /// Unique identifier
     pub id: CatalogId,
@@ -119,10 +117,10 @@ pub struct CatalogEntry {
     pub source: EntrySource,
 
     /// Creation timestamp
-    pub created_at: Timestamp,
+    pub created_at: tracen_ir::Timestamp,
 
     /// Last update timestamp
-    pub updated_at: Timestamp,
+    pub updated_at: tracen_ir::Timestamp,
 
     /// Archived flag
     #[serde(default)]
@@ -136,7 +134,7 @@ pub struct CatalogEntry {
 impl CatalogEntry {
     /// Create new entry
     pub fn new(id: CatalogId, display_name: impl Into<String>, slug: impl Into<String>) -> Self {
-        let now = Timestamp::new(chrono::Utc::now().timestamp_millis());
+        let now = tracen_ir::Timestamp::now();
         Self {
             id,
             display_name: display_name.into(),
@@ -153,7 +151,7 @@ impl CatalogEntry {
     }
 
     /// Set an attribute
-    pub fn with_attribute(mut self, key: impl Into<String>, value: impl Serialize) -> Self {
+    pub fn with_attribute(mut self, key: impl Into<String>, value: impl serde::Serialize) -> Self {
         if let Ok(value) = serde_json::to_value(value) {
             if let Some(obj) = self.attributes.as_object_mut() {
                 obj.insert(key.into(), value);
@@ -186,7 +184,7 @@ impl CatalogEntry {
 }
 
 /// Complete catalog with metadata
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Catalog {
     /// Catalog type identifier (e.g., "domain_a", "domain_b")
     pub catalog_type: String,
@@ -195,7 +193,7 @@ pub struct Catalog {
     pub version: CatalogVersion,
 
     /// All entries
-    pub entries: HashMap<CatalogId, CatalogEntry>,
+    pub entries: collections::HashMap<CatalogId, CatalogEntry>,
 }
 
 impl Catalog {
@@ -204,7 +202,7 @@ impl Catalog {
         Self {
             catalog_type: catalog_type.into(),
             version: CatalogVersion::new(1, 0, 0),
-            entries: HashMap::new(),
+            entries: collections::HashMap::new(),
         }
     }
 
@@ -264,67 +262,4 @@ impl Catalog {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn catalog_id_creation() {
-        let id = CatalogId::new("test_entry");
-        assert_eq!(id.as_str(), "test_entry");
-    }
-
-    #[test]
-    fn catalog_id_from_slug() {
-        let id = CatalogId::from_slug("Test Entry");
-        assert_eq!(id.as_str(), "test_entry");
-    }
-
-    #[test]
-    fn version_parsing() {
-        let v = CatalogVersion::parse("1.2.3").unwrap();
-        assert_eq!(v.major, 1);
-        assert_eq!(v.minor, 2);
-        assert_eq!(v.patch, 3);
-    }
-
-    #[test]
-    fn version_compatibility() {
-        let v1 = CatalogVersion::new(1, 0, 0);
-        let v2 = CatalogVersion::new(1, 5, 0);
-        let v3 = CatalogVersion::new(2, 0, 0);
-
-        assert!(v1.is_compatible_with(&v2));
-        assert!(v2.is_compatible_with(&v1));
-        assert!(!v1.is_compatible_with(&v3));
-    }
-
-    #[test]
-    fn catalog_entry_builder() {
-        let entry = CatalogEntry::new(CatalogId::new("item_alpha"), "Item Alpha", "item_alpha")
-            .with_attribute("group_key", "segment_a")
-            .with_tags(vec!["tag_a".to_string(), "tag_b".to_string()]);
-
-        assert_eq!(entry.display_name, "Item Alpha");
-        assert_eq!(entry.get_attribute("group_key").unwrap(), "segment_a");
-        assert!(entry.has_tag("tag_a"));
-    }
-
-    #[test]
-    fn catalog_operations() {
-        let mut catalog = Catalog::new("domain_a");
-
-        let entry1 = CatalogEntry::new(CatalogId::new("item1"), "Item 1", "item1");
-
-        let entry2 = CatalogEntry::new(CatalogId::new("item2"), "Item 2", "item2")
-            .with_tags(vec!["tag1".to_string()]);
-
-        catalog.add_entry(entry1);
-        catalog.add_entry(entry2);
-
-        assert_eq!(catalog.len(), 2);
-        assert!(catalog.get(&CatalogId::new("item1")).is_some());
-
-        let tagged = catalog.find_by_tag("tag1");
-        assert_eq!(tagged.len(), 1);
-    }
-}
+mod tests;

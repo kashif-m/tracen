@@ -91,6 +91,8 @@ Most consumers should depend on the top-level `tracen` crate.
 Main checks:
 
 - `just check`
+- `just audit` checks the workspace and generated pack lockfiles
+- `just conformance` checks generated Rust and TypeScript with `tsc` on PATH
 - `just publish-check`
 
 Nix development shell:
@@ -111,6 +113,8 @@ Keep changes generic to the tracking layer. If a behavior is specific to one app
 Before opening a change, run:
 
 - `just check`
+- `just audit` checks the workspace and generated pack lockfiles
+- `just conformance` checks generated Rust and TypeScript with `tsc` on PATH
 - `just publish-check`
 
 ## License

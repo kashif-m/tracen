@@ -50,6 +50,7 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'crates/**/Cargo.toml'
+              - 'crates/**/Cargo.lock'
               - 'crates/**/*.tracker'
               - 'crates/**/*.json'
               - 'crates/**/tests/**'
@@ -70,6 +71,7 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'crates/**/Cargo.toml'
+              - 'crates/**/Cargo.lock'
 
   rust:
     name: rust
@@ -82,6 +84,12 @@ jobs:
           token: ${{ github.token }}
           persist-credentials: false
       - uses: taiki-e/install-action@just
+
+      - name: Test minimum supported Rust
+        run: |
+          rustup toolchain install 1.89.0 --profile minimal
+          cargo +1.89.0 test --workspace --locked
+          cargo +1.89.0 test --locked --manifest-path crates/tracen_pack/tests/fixtures/generated-packs/Cargo.toml
 
       - name: Rust fmt
         run: just fmt-check
@@ -143,7 +151,7 @@ jobs:
 
       - name: Cargo audit
         run: just audit
-        continue-on-error: true
+        continue-on-error: false
 
   pipeline:
     name: pipeline

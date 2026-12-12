@@ -3,17 +3,14 @@
 //! The types in this crate stay domain agnostic and encode the deterministic API surface of the
 //! engine: tracker definitions, normalized events, query inputs, and output envelopes.
 
-use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
-use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
+use std::{collections, fmt};
 
 // Error handling modules (Phase 1)
 pub mod error;
 pub mod schema_validation;
 
 /// Uniquely identifies a tracker configuration.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct TrackerId(String);
 
 impl TrackerId {
@@ -33,7 +30,7 @@ impl fmt::Display for TrackerId {
 }
 
 /// Uniquely identifies an event appended to a tracker.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct EventId(String);
 
 impl EventId {
@@ -53,10 +50,18 @@ impl fmt::Display for EventId {
 }
 
 /// Timestamp in milliseconds since epoch.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct Timestamp(i64);
 
 impl Timestamp {
+    /// Current UTC clock time at millisecond precision.
+    pub fn now() -> Self {
+        let nanos = time::OffsetDateTime::now_utc().unix_timestamp_nanos();
+        Self(nanos.div_euclid(1_000_000) as i64)
+    }
+
     pub fn new(epoch_ms: i64) -> Self {
         Self(epoch_ms)
     }
@@ -73,7 +78,7 @@ impl From<i64> for Timestamp {
 }
 
 /// Semantic version attached to tracker definitions.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TrackerVersion {
     pub major: u32,
     pub minor: u32,
@@ -97,7 +102,7 @@ impl Default for TrackerVersion {
 }
 
 /// Schema field type supported by tracker payloads.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum FieldType {
     Text,
     Float,
@@ -109,25 +114,25 @@ pub enum FieldType {
 }
 
 /// Field specification declared in DSL schema.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FieldDefinition {
     pub name: String,
     pub field_type: FieldType,
     pub optional: bool,
-    pub default_value: Option<Value>,
+    pub default_value: Option<serde_json::Value>,
     #[serde(default)]
     pub reference: Option<FieldReference>,
 }
 
 /// Catalog reference declared on an event payload field.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FieldReference {
     pub catalog: String,
     pub field: String,
 }
 
 /// Scalar and conditional expression model used by derives/metrics/alerts.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Expression {
     Number(f64),
     Int(i64),
@@ -151,7 +156,7 @@ pub enum Expression {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum BinaryOperator {
     Add,
     Sub,
@@ -160,7 +165,7 @@ pub enum BinaryOperator {
     Mod,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Condition {
     True,
     False,
@@ -174,7 +179,7 @@ pub enum Condition {
     Not(Box<Condition>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ComparisonOperator {
     Eq,
     Neq,
@@ -185,21 +190,21 @@ pub enum ComparisonOperator {
 }
 
 /// Derived field declaration.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DeriveDefinition {
     pub name: String,
     pub expr: Expression,
 }
 
 /// A named invariant checked when an event is accepted.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ValidationDefinition {
     pub name: String,
     pub condition: Condition,
 }
 
 /// Supported time grains for aggregations.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TimeGrain {
     Day,
     Week,
@@ -210,7 +215,7 @@ pub enum TimeGrain {
     Custom,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AggregationFunc {
     Sum,
     Max,
@@ -221,13 +226,13 @@ pub enum AggregationFunc {
     WeightedAvg,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum GroupByDimension {
     Field(String),
     Time(TimeGrain),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FilterOperator {
     Eq,
     Neq,
@@ -238,7 +243,7 @@ pub enum FilterOperator {
 }
 
 /// Representation strategy for grouped metric keys in query output.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum GroupKeyEncoding {
     #[default]
@@ -249,7 +254,7 @@ pub enum GroupKeyEncoding {
 }
 
 /// Aggregation declared for one metric.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AggregationDefinition {
     pub func: AggregationFunc,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -259,48 +264,48 @@ pub struct AggregationDefinition {
     pub over: Option<TimeGrain>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MetricDefinition {
     pub name: String,
     pub aggregation: AggregationDefinition,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AlertDefinition {
     pub name: String,
     pub expr: Expression,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PlanningStrategyDefinition {
     pub name: String,
-    pub params: BTreeMap<String, Value>,
+    pub params: collections::BTreeMap<String, serde_json::Value>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, Default)]
 pub struct PlanningDefinition {
     pub strategies: Vec<PlanningStrategyDefinition>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
 pub struct EventPlansDefinition {
     pub enabled: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ViewDefinition {
     pub name: String,
-    pub params: BTreeMap<String, Value>,
+    pub params: collections::BTreeMap<String, serde_json::Value>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SchemaFieldDefinition {
     pub name: String,
     pub type_ref: String,
     pub optional: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum PackTypeKind {
     #[default]
@@ -313,7 +318,7 @@ fn default_emit_ts() -> bool {
     true
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PackTypeDefinition {
     pub name: String,
     #[serde(default)]
@@ -332,7 +337,7 @@ pub struct PackTypeDefinition {
     pub target: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HelperDefinition {
     pub name: String,
     #[serde(default)]
@@ -346,7 +351,7 @@ pub struct HelperDefinition {
     pub return_type: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ImportDefinition {
     pub name: String,
     #[serde(default)]
@@ -360,20 +365,20 @@ pub struct ImportDefinition {
     pub return_type: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ExternTsItemDefinition {
     pub name: String,
     pub rust_type: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ExternTsImportDefinition {
     pub module: String,
     #[serde(default)]
     pub items: Vec<ExternTsItemDefinition>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ViewCompatDefinition {
     pub view: String,
     #[serde(default)]
@@ -392,7 +397,7 @@ pub struct ViewCompatDefinition {
     pub query_filter_type: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, Default)]
 pub struct CompatDefinition {
     #[serde(default)]
     pub tracker_id_override: Option<String>,
@@ -405,12 +410,12 @@ pub struct CompatDefinition {
     #[serde(default)]
     pub analytics_capabilities_type: Option<String>,
     #[serde(default)]
-    pub native_exports: BTreeMap<String, String>,
+    pub native_exports: collections::BTreeMap<String, String>,
     #[serde(default)]
     pub view_aliases: Vec<ViewCompatDefinition>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CatalogEntryDefinition {
     pub name: String,
     #[serde(default)]
@@ -427,7 +432,7 @@ pub struct CatalogEntryDefinition {
     pub fields: Vec<SchemaFieldDefinition>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FilterDefinition {
     pub key: String,
     pub field: String,
@@ -436,7 +441,7 @@ pub struct FilterDefinition {
     pub optional: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ReadModelDefinition {
     pub name: String,
     #[serde(default)]
@@ -444,7 +449,7 @@ pub struct ReadModelDefinition {
     #[serde(default)]
     pub response_type: Option<String>,
     #[serde(default)]
-    pub config: Value,
+    pub config: serde_json::Value,
     #[serde(default)]
     pub params: Vec<SchemaFieldDefinition>,
     #[serde(default)]
@@ -454,7 +459,7 @@ pub struct ReadModelDefinition {
 }
 
 /// Result of compiling tracker DSL into validated IR.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TrackerDefinition {
     tracker_id: TrackerId,
     #[serde(default)]
@@ -488,7 +493,7 @@ pub struct TrackerDefinition {
     compat: Option<CompatDefinition>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TrackerDefinitionInput {
     #[serde(default)]
     pub tracker_id_override: Option<String>,
@@ -671,7 +676,7 @@ fn build_tracker_id(
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EventPlan {
     pub id: String,
     pub name: String,
@@ -680,36 +685,36 @@ pub struct EventPlan {
     pub description: Option<String>,
     pub items: Vec<EventPlanItem>,
     #[serde(default)]
-    pub meta: Value,
+    pub meta: serde_json::Value,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EventPlanItem {
     pub id: String,
     #[serde(default)]
-    pub payload: Value,
+    pub payload: serde_json::Value,
     #[serde(default)]
-    pub meta: Value,
+    pub meta: serde_json::Value,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EventDraft {
     pub plan_id: String,
     pub plan_revision: u64,
     pub plan_item_id: String,
-    pub payload: Value,
+    pub payload: serde_json::Value,
     #[serde(default)]
-    pub meta: Value,
+    pub meta: serde_json::Value,
 }
 
 /// Normalized event shape consumed by the engine.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct NormalizedEvent {
     event_id: EventId,
     tracker_id: TrackerId,
     ts: Timestamp,
-    payload: Value,
-    meta: Value,
+    payload: serde_json::Value,
+    meta: serde_json::Value,
 }
 
 impl NormalizedEvent {
@@ -717,8 +722,8 @@ impl NormalizedEvent {
         event_id: EventId,
         tracker_id: TrackerId,
         ts: Timestamp,
-        payload: Value,
-        meta: Value,
+        payload: serde_json::Value,
+        meta: serde_json::Value,
     ) -> Self {
         Self {
             event_id,
@@ -741,21 +746,21 @@ impl NormalizedEvent {
         self.ts
     }
 
-    pub fn payload(&self) -> &Value {
+    pub fn payload(&self) -> &serde_json::Value {
         &self.payload
     }
 
-    pub fn payload_mut(&mut self) -> &mut Value {
+    pub fn payload_mut(&mut self) -> &mut serde_json::Value {
         &mut self.payload
     }
 
-    pub fn meta(&self) -> &Value {
+    pub fn meta(&self) -> &serde_json::Value {
         &self.meta
     }
 }
 
 /// Time window filter applied during compute/simulate queries.
-#[derive(Copy, Clone, Debug, Serialize, Deserialize)]
+#[derive(Copy, Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct TimeWindow {
     pub start: Timestamp,
     pub end: Timestamp,
@@ -768,7 +773,7 @@ impl TimeWindow {
 }
 
 /// Query input for compute/simulate.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Query {
     pub time_window: Option<TimeWindow>,
     #[serde(default)]
@@ -782,23 +787,23 @@ pub struct Query {
 }
 
 /// Engine output returned by stateless compute.
-#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, Default)]
 pub struct EngineOutput {
     pub total_events: usize,
     pub window_events: usize,
-    pub metrics: BTreeMap<String, Value>,
-    pub alerts: Vec<Value>,
+    pub metrics: collections::BTreeMap<String, serde_json::Value>,
+    pub alerts: Vec<serde_json::Value>,
 }
 
 /// Delta emitted by incremental apply/simulate.
-#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, Default)]
 pub struct EngineOutputDelta {
     pub total_events_delta: isize,
-    pub metrics: BTreeMap<String, Value>,
+    pub metrics: collections::BTreeMap<String, serde_json::Value>,
 }
 
 /// Output returned by planning simulations.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SimulationOutput {
     pub base: EngineOutput,
     pub hypothetical: EngineOutput,
@@ -806,25 +811,25 @@ pub struct SimulationOutput {
 }
 
 /// Helper for building deterministic metric maps.
-pub fn empty_object() -> Value {
-    Value::Object(Map::new())
+pub fn empty_object() -> serde_json::Value {
+    serde_json::Value::Object(serde_json::Map::new())
 }
 
 /// Utility to compute delta metrics between two maps.
 pub fn metric_delta(
-    base: &BTreeMap<String, Value>,
-    hypothetical: &BTreeMap<String, Value>,
-) -> BTreeMap<String, Value> {
-    let mut keys = BTreeSet::new();
+    base: &collections::BTreeMap<String, serde_json::Value>,
+    hypothetical: &collections::BTreeMap<String, serde_json::Value>,
+) -> collections::BTreeMap<String, serde_json::Value> {
+    let mut keys = collections::BTreeSet::new();
     keys.extend(base.keys().cloned());
     keys.extend(hypothetical.keys().cloned());
 
-    let mut delta = BTreeMap::new();
+    let mut delta = collections::BTreeMap::new();
     for key in keys {
         match (base.get(&key), hypothetical.get(&key)) {
-            (Some(Value::Number(lhs)), Some(Value::Number(rhs))) => {
+            (Some(serde_json::Value::Number(lhs)), Some(serde_json::Value::Number(rhs))) => {
                 if let (Some(lhs), Some(rhs)) = (lhs.as_f64(), rhs.as_f64()) {
-                    delta.insert(key, json!(rhs - lhs));
+                    delta.insert(key, serde_json::json!(rhs - lhs));
                 }
             }
             (_, Some(value)) => {

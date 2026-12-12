@@ -1,6 +1,5 @@
-use super as compatibility;
-use crate::event_store;
-use std::{num, path, sync::atomic};
+use crate::event_store::{self, compatibility};
+use std::{env, fs, num, path, process, sync::atomic};
 
 struct Store(path::PathBuf);
 
@@ -8,11 +7,8 @@ impl Store {
     fn new() -> Self {
         static NEXT: atomic::AtomicU64 = atomic::AtomicU64::new(0);
         let suffix = NEXT.fetch_add(1, atomic::Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "tracen-host-version-{}-{suffix}",
-            std::process::id()
-        ));
-        std::fs::create_dir(&root).unwrap();
+        let root = env::temp_dir().join(format!("tracen-host-version-{}-{suffix}", process::id()));
+        fs::create_dir(&root).unwrap();
         Self(root)
     }
 
@@ -23,7 +19,7 @@ impl Store {
 
 impl Drop for Store {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

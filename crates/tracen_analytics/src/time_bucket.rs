@@ -1,6 +1,6 @@
-use serde::{Deserialize, Serialize};
+use std::ops;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Granularity {
     Day,
@@ -11,6 +11,12 @@ pub enum Granularity {
 const MINUTE_MS: i64 = 60 * 1000;
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
+// Tracen 2.1 wrote day keys when either the UTC or local date fell outside Chrono's
+// calendar. These millisecond bounds are January 1 of -262143 and +262143 UTC.
+const MONTH_CALENDAR_MS: ops::Range<i64> = -8_334_601_228_800_000..8_210_266_876_800_000;
+
+/// Supply the UTC offset in minutes for the local date being bucketed.
+/// Day and week keys preserve the stored truncation rules before 1970.
 pub fn bucket_ts(ts_ms: i64, granularity: Granularity, offset_minutes: i32) -> i64 {
     match granularity {
         Granularity::Day => round_to_local_day(ts_ms, offset_minutes),
@@ -45,39 +51,22 @@ pub fn round_to_local_week(ts_ms: i64, offset_minutes: i32) -> i64 {
     start_of_day.saturating_sub(monday_offset as i64 * DAY_MS)
 }
 
+pub(crate) fn local_date(ts_ms: i64, offset_minutes: i32) -> Option<time::Date> {
+    let seconds = ts_ms.div_euclid(1_000) + i64::from(offset_minutes) * 60;
+    time::OffsetDateTime::from_unix_timestamp(seconds)
+        .ok()
+        .map(|dt| dt.date())
+}
+
 pub fn round_to_local_month(ts_ms: i64, offset_minutes: i32) -> i64 {
-    use chrono::{Datelike, LocalResult, TimeZone, Utc};
-
-    let dt = match Utc.timestamp_millis_opt(ts_ms) {
-        LocalResult::Single(value) => value,
-        _ => return round_to_local_day(ts_ms, offset_minutes),
-    };
-    let local_proxy = match dt.checked_add_signed(chrono::Duration::minutes(offset_minutes as i64))
-    {
-        Some(value) => value,
-        None => return round_to_local_day(ts_ms, offset_minutes),
-    };
-
-    let year = local_proxy.year();
-    let month = local_proxy.month();
-
-    let start_of_month_local = match Utc.with_ymd_and_hms(year, month, 1, 0, 0, 0) {
-        LocalResult::Single(value) => value,
-        _ => return round_to_local_day(ts_ms, offset_minutes),
-    };
-
-    start_of_month_local
-        .timestamp_millis()
-        .saturating_sub(offset_minutes as i64 * MINUTE_MS)
+    let offset_ms = i64::from(offset_minutes) * MINUTE_MS;
+    let local_ms = ts_ms.saturating_add(offset_ms);
+    local_date(ts_ms, offset_minutes)
+        .filter(|_| MONTH_CALENDAR_MS.contains(&ts_ms) && MONTH_CALENDAR_MS.contains(&local_ms))
+        .and_then(|date| date.replace_day(1).ok())
+        .map(|first| first.midnight().assume_utc().unix_timestamp() * 1_000 - offset_ms)
+        .unwrap_or_else(|| round_to_local_day(ts_ms, offset_minutes))
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{round_to_local_day, round_to_local_month};
-
-    #[test]
-    fn round_to_local_month_handles_out_of_range_timestamps() {
-        let bucket = round_to_local_month(i64::MAX, 330);
-        assert_eq!(bucket, round_to_local_day(i64::MAX, 330));
-    }
-}
+mod tests;

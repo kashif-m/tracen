@@ -17,9 +17,9 @@ categories.workspace = true
 tracen_ir.workspace = true
 serde = { workspace = true }
 serde_json = { workspace = true }
-handlebars = "6"
+handlebars.workspace = true
 thiserror = { workspace = true }
 
 [dev-dependencies]
-tempfile = "3"
+tempfile.workspace = true
 tracen_dsl.workspace = true

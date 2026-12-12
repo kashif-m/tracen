@@ -3,16 +3,24 @@
 //! Codes are STABLE across releases. New codes are ADDED only, never changed.
 //! Each code is a u16 for efficient FFI serialization and machine parsing.
 
-use serde::{Deserialize, Serialize};
-use serde_repr::{Deserialize_repr, Serialize_repr};
-use std::{error::Error as StdError, fmt, sync::Arc};
+use crate as ir;
+use std::{error, fmt, sync};
 
 /// Stable numeric error codes (u16 for FFI compatibility)
 ///
 /// # Stability Guarantee
 /// These codes will NEVER change between releases. New codes are added with
 /// higher numbers. Deprecated codes remain but may be unused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize_repr, Deserialize_repr)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    serde_repr::Serialize_repr,
+    serde_repr::Deserialize_repr,
+)]
 #[repr(u16)]
 #[non_exhaustive]
 pub enum ErrorCode {
@@ -227,7 +235,7 @@ impl fmt::Display for ErrorCode {
 }
 
 /// Error severity levels for UI handling
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorSeverity {
     /// Operation succeeded
@@ -259,7 +267,7 @@ impl ErrorSeverity {
 ///
 /// This is the primary error type for FFI boundaries. It serializes to JSON
 /// for cross-language communication.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct TrackerError {
     /// Stable numeric error code
     pub code: ErrorCode,
@@ -286,7 +294,7 @@ pub struct TrackerError {
 
     /// Underlying source error (non-serialized).
     #[serde(skip, default)]
-    pub(crate) source: Option<Arc<dyn StdError + Send + Sync>>,
+    pub(crate) source: Option<sync::Arc<dyn error::Error + Send + Sync>>,
 }
 
 fn default_context() -> serde_json::Value {
@@ -308,7 +316,7 @@ impl TrackerError {
             context: serde_json::Value::Null,
             severity: code.severity(),
             source_location: Some(format!("{}:{}", location.file(), location.line())),
-            timestamp_ms: Some(chrono::Utc::now().timestamp_millis()),
+            timestamp_ms: Some(ir::Timestamp::now().as_millis()),
             source: None,
         }
     }
@@ -347,9 +355,9 @@ impl TrackerError {
     /// Attach an underlying source error for diagnostics.
     pub fn with_source<E>(mut self, source: E) -> Self
     where
-        E: StdError + Send + Sync + 'static,
+        E: error::Error + Send + Sync + 'static,
     {
-        self.source = Some(Arc::new(source));
+        self.source = Some(sync::Arc::new(source));
         self
     }
 
@@ -414,11 +422,11 @@ impl fmt::Display for TrackerError {
     }
 }
 
-impl std::error::Error for TrackerError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+impl error::Error for TrackerError {
+    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         self.source
             .as_ref()
-            .map(|source| source.as_ref() as &(dyn StdError + 'static))
+            .map(|source| source.as_ref() as &(dyn error::Error + 'static))
     }
 }
 
@@ -437,154 +445,4 @@ pub fn error<T>(code: ErrorCode, message: impl Into<String>) -> TrackerResult<T>
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn error_codes_are_unique() {
-        // Ensure no duplicate codes
-        let codes = vec![
-            ErrorCode::Success,
-            ErrorCode::DslParseError,
-            ErrorCode::EventValidationFailed,
-            ErrorCode::MetricEvaluationFailed,
-            ErrorCode::CatalogEntryNotFound,
-            ErrorCode::PlanningNoBaseline,
-            ErrorCode::SerializationFailed,
-            ErrorCode::Unknown,
-        ];
-
-        let mut seen = std::collections::HashSet::new();
-        for code in codes {
-            let code_num = code as u16;
-            assert!(
-                seen.insert(code_num),
-                "Duplicate error code: {:?} = {}",
-                code,
-                code_num
-            );
-        }
-    }
-
-    #[test]
-    fn error_code_categories() {
-        assert_eq!(ErrorCode::Success.category(), "success");
-        assert_eq!(ErrorCode::DslParseError.category(), "parsing");
-        assert_eq!(ErrorCode::EventValidationFailed.category(), "validation");
-        assert_eq!(ErrorCode::MetricEvaluationFailed.category(), "evaluation");
-        assert_eq!(ErrorCode::CatalogEntryNotFound.category(), "catalog");
-        assert_eq!(ErrorCode::PlanningNoBaseline.category(), "planning");
-        assert_eq!(ErrorCode::SerializationFailed.category(), "storage");
-        assert_eq!(ErrorCode::Unknown.category(), "unknown");
-    }
-
-    #[test]
-    fn error_severity_levels() {
-        assert!(matches!(
-            ErrorCode::Success.severity(),
-            ErrorSeverity::Success
-        ));
-        assert!(matches!(
-            ErrorCode::FieldNotFound.severity(),
-            ErrorSeverity::Warning
-        ));
-        assert!(matches!(
-            ErrorCode::DslParseError.severity(),
-            ErrorSeverity::Error
-        ));
-        assert!(matches!(
-            ErrorCode::DivisionByZero.severity(),
-            ErrorSeverity::Fatal
-        ));
-    }
-
-    #[test]
-    fn tracker_error_creation() {
-        let err = TrackerError::new_simple(ErrorCode::DslParseError, "test error");
-        assert_eq!(err.code, ErrorCode::DslParseError);
-        assert_eq!(err.message, "test error");
-        assert!(matches!(err.severity, ErrorSeverity::Error));
-    }
-
-    #[test]
-    fn tracker_error_with_context() {
-        let err = TrackerError::new_simple(ErrorCode::EventValidationFailed, "validation failed")
-            .with_context(serde_json::json!({"field": "value_a", "value": -5}));
-
-        assert_eq!(err.context["field"], "value_a");
-        assert_eq!(err.context["value"], -5);
-    }
-
-    #[test]
-    fn tracker_error_json_roundtrip() {
-        let original = TrackerError::new_simple(ErrorCode::TrackerMismatch, "tracker mismatch")
-            .with_context(serde_json::json!({"expected": "domain_a", "actual": "domain_b"}))
-            .at_location("test.rs", 42);
-
-        let json = original.to_json();
-        let restored = TrackerError::from_json(&json).expect("deserialization failed");
-
-        assert_eq!(restored.code, original.code);
-        assert_eq!(restored.message, original.message);
-        assert_eq!(restored.context, original.context);
-        assert_eq!(restored.source_location, original.source_location);
-    }
-
-    #[test]
-    fn tracker_error_to_result_and_source_chain() {
-        let success = TrackerError::new_simple(ErrorCode::Success, "ok").to_result(123u8);
-        assert_eq!(success.unwrap(), 123);
-
-        let source_err = std::io::Error::other("disk unavailable");
-        let err =
-            TrackerError::new_simple(ErrorCode::FileIoError, "read failed").with_source(source_err);
-        let chain = err.source().expect("expected wrapped source").to_string();
-        assert!(chain.contains("disk unavailable"));
-        assert!(err.to_result(17u8).is_err());
-    }
-
-    #[test]
-    fn reserved_error_code_helpers_are_range_based() {
-        assert!(ErrorCode::is_reserved_code(1007));
-        assert!(ErrorCode::from_u16_reserved(1112).is_some());
-        assert!(ErrorCode::from_u16_reserved(1004).is_none());
-    }
-
-    #[test]
-    fn display_format() {
-        let err = TrackerError::new_simple(ErrorCode::DivisionByZero, "division by zero")
-            .at_location("math.rs", 10);
-
-        let display = format!("{}", err);
-        assert!(display.contains("1201")); // Error code
-        assert!(display.contains("division by zero"));
-        assert!(display.contains("math.rs:10"));
-    }
-
-    #[test]
-    fn is_success_and_is_error() {
-        let success = TrackerError::new_simple(ErrorCode::Success, "ok");
-        let error = TrackerError::new_simple(ErrorCode::Unknown, "fail");
-
-        assert!(success.is_success());
-        assert!(!success.is_error());
-
-        assert!(!error.is_success());
-        assert!(error.is_error());
-    }
-
-    #[test]
-    fn error_code_display() {
-        assert_eq!(format!("{}", ErrorCode::DslParseError), "1000");
-        assert_eq!(format!("{}", ErrorCode::Success), "0");
-    }
-
-    #[test]
-    fn severity_http_equivalent() {
-        assert_eq!(ErrorSeverity::Success.http_equivalent(), 200);
-        assert_eq!(ErrorSeverity::Info.http_equivalent(), 100);
-        assert_eq!(ErrorSeverity::Warning.http_equivalent(), 299);
-        assert_eq!(ErrorSeverity::Error.http_equivalent(), 400);
-        assert_eq!(ErrorSeverity::Fatal.http_equivalent(), 500);
-    }
-}
+mod tests;

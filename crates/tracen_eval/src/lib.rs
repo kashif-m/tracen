@@ -501,9 +501,10 @@ fn time_bucket(ts: Timestamp, grain: TimeGrain) -> String {
         "all_time".into()
     } else {
         let nanos = ts.as_millis() as i128 * 1_000_000;
+        // Keep aggregation keys stable when the workspace enables time's large-dates feature.
         let dt = match OffsetDateTime::from_unix_timestamp_nanos(nanos) {
-            Ok(value) => value,
-            Err(_) => OffsetDateTime::UNIX_EPOCH,
+            Ok(value) if (-9999..=9999).contains(&value.year()) => value,
+            _ => OffsetDateTime::UNIX_EPOCH,
         };
         match grain {
             TimeGrain::Day => dt.date().to_string(),
@@ -724,6 +725,24 @@ mod tests {
             payload,
             json!({}),
         )
+    }
+
+    #[test]
+    fn time_keys_keep_the_epoch_fallback_outside_the_original_calendar_range() {
+        // UTC midnight at the start of -9999 and +10000 respectively.
+        let first = -377_705_116_800_000;
+        let end = 253_402_300_800_000;
+        for (instant, expected) in [
+            (first - 1, "1970-01-01"),
+            (first, "-9999-01-01"),
+            (end - 1, "9999-12-31"),
+            (end, "1970-01-01"),
+        ] {
+            assert_eq!(
+                time_bucket(Timestamp::new(instant), TimeGrain::Day),
+                expected
+            );
+        }
     }
 
     #[test]

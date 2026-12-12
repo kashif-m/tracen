@@ -12,31 +12,32 @@ fmt-check:
 	cargo fmt --all --check
 
 clippy:
-	cargo clippy --workspace --all-targets -- -D warnings
+	cargo clippy --locked --workspace --all-targets -- -D warnings
 
 test:
-	cargo test --workspace
+	cargo test --locked --workspace
 
 snapshot-check:
-	cargo test -p tracen_dsl --test characterization
-	cargo test -p tracen_engine --test characterization
-	cargo test -p tracen_pack_codegen --test characterization
+	cargo test --locked -p tracen_dsl --test characterization
+	cargo test --locked -p tracen_engine --test characterization
+	cargo test --locked -p tracen_pack_codegen --test characterization
 
 snapshot-update:
-	TRACEN_UPDATE_SNAPSHOTS=1 cargo test -p tracen_dsl --test characterization
-	TRACEN_UPDATE_SNAPSHOTS=1 cargo test -p tracen_engine --test characterization
-	TRACEN_UPDATE_SNAPSHOTS=1 cargo test -p tracen_pack_codegen --test characterization
+	TRACEN_UPDATE_SNAPSHOTS=1 cargo test --locked -p tracen_dsl --test characterization
+	TRACEN_UPDATE_SNAPSHOTS=1 cargo test --locked -p tracen_engine --test characterization
+	TRACEN_UPDATE_SNAPSHOTS=1 cargo test --locked -p tracen_pack_codegen --test characterization
 
 doc:
-	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+	RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
 
 check: fmt-check clippy snapshot-check test doc
 
 audit:
 	cargo audit
+	cargo audit --no-fetch --file crates/tracen_pack/tests/fixtures/generated-packs/Cargo.lock
 
 publish-check:
-	cargo check --workspace
+	cargo check --workspace --locked
 
 bump arg1="up" arg2="patch":
 	@set -euo pipefail; \
@@ -48,8 +49,10 @@ bump arg1="up" arg2="patch":
 	fi; \
 	case "$mode" in up|down) ;; *) echo "mode must be 'up' or 'down'"; exit 2;; esac; \
 	case "$level" in patch|minor|major) ;; *) echo "level must be 'patch', 'minor', or 'major'"; exit 2;; esac; \
-	if ! git diff --quiet -- Cargo.toml Cargo.lock || ! git diff --cached --quiet -- Cargo.toml Cargo.lock; then \
-		echo "commit or stash existing Cargo.toml/Cargo.lock changes before bumping"; \
+	fixture_manifest="crates/tracen_pack/tests/fixtures/generated-packs/Cargo.toml"; \
+	version_files=(Cargo.toml Cargo.lock "${fixture_manifest%.toml}.lock"); \
+	if ! git diff --quiet -- "${version_files[@]}" || ! git diff --cached --quiet -- "${version_files[@]}"; then \
+		echo "commit or stash existing changes to the version manifest and lockfiles before bumping"; \
 		exit 2; \
 	fi; \
 	old="$(awk '/^\[workspace.package\]$/ { in_section = 1; next } /^\[/ { in_section = 0 } in_section && /^version = / { gsub(/"/, "", $3); print $3; exit }' Cargo.toml)"; \
@@ -91,8 +94,8 @@ bump arg1="up" arg2="patch":
 		}' Cargo.toml > "$tmp"; \
 	mv "$tmp" Cargo.toml; \
 	cargo check --workspace --offline >/dev/null; \
-	git add Cargo.toml Cargo.lock; \
-	git commit -m "chore: bump $mode $level version" >/dev/null; \
+	cargo update --workspace --offline --manifest-path "$fixture_manifest"; \
+	git commit --only -m "chore: bump $mode $level version" -- "${version_files[@]}" >/dev/null; \
 	echo "tracen workspace version: $old -> $new"
 
 release-tag:
@@ -149,5 +152,5 @@ conformance ts_compiler="tsc":
     #!/usr/bin/env bash
     set -euo pipefail
     generated_dir="$(pwd)/target/conformance-ts"
-    TRACEN_CONFORMANCE_TS_DIR="$generated_dir" cargo test --manifest-path crates/tracen_pack/tests/fixtures/generated-packs/Cargo.toml
+    TRACEN_CONFORMANCE_TS_DIR="$generated_dir" cargo test --locked --manifest-path crates/tracen_pack/tests/fixtures/generated-packs/Cargo.toml
     "{{ts_compiler}}" --strict --noEmit --skipLibCheck --target ES2020 --moduleResolution node "$generated_dir"/*.ts

@@ -18,7 +18,7 @@ path = "src/bin/generate_ts.rs"
 
 [dependencies]
 blake3.workspace = true
-chrono.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_repr.workspace = true
+time = { workspace = true, features = ["wasm-bindgen"] }

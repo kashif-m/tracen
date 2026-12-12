@@ -1,3 +1,10 @@
+## [2.2.0] - 2026-12-12
+
+### Changes
+
+- chore(changelog): append release notes for 2.1.0 (#10)
+- build: update dependencies for Tracen 2.2.0 (#11)
+
 ## [2.1.0] - 2026-12-11
 
 ### Changes

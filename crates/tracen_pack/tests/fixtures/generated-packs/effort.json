@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "effort",
+  "input": "Effort",
+  "any_positive": ["minutes", "steps"]
+}

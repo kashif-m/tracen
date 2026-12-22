@@ -1,0 +1,22 @@
+[package]
+name = "tracen_verify"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Compile and exhaustively check field presence policies for Tracen packs."
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+blake3.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+thiserror.workspace = true
+tracen_ir.workspace = true
+tracen_pack_codegen.workspace = true
+
+[dev-dependencies]
+tracen_dsl.workspace = true
+tempfile.workspace = true
+syn = { version = "2", features = ["full", "visit"] }

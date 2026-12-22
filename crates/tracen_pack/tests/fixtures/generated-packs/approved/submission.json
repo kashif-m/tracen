@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "semantics": "presence-v1",
+  "policy": "submission",
+  "input": "Survey",
+  "parameters": {
+    "guard": "submitted",
+    "set": "enabled"
+  },
+  "columns": [
+    [
+      false,
+      false
+    ],
+    [
+      false,
+      true
+    ],
+    [
+      true,
+      false
+    ],
+    [
+      true,
+      true
+    ]
+  ],
+  "fields": {
+    "comment": {
+      "type": "text",
+      "states": [
+        "forbidden",
+        "forbidden",
+        "optional",
+        "optional"
+      ]
+    },
+    "rating": {
+      "type": "int",
+      "states": [
+        "forbidden",
+        "forbidden",
+        "optional",
+        "required"
+      ]
+    }
+  }
+}

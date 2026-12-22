@@ -1,0 +1,11 @@
+{
+  "tracker": "survey",
+  "version": [1, 0, 0],
+  "policies": [
+    {"name":"submission","caller":"submit"},
+    {"name":"rating_only","caller":"rate"}
+  ],
+  "numeric": [
+    {"name":"effort","caller":"record_effort","source":"effort.json","seed":{}}
+  ]
+}

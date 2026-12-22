@@ -51,6 +51,12 @@ jobs:
               - 'Cargo.lock'
               - 'crates/**/Cargo.toml'
               - 'crates/**/Cargo.lock'
+              - 'scripts/check-proofs.sh'
+              - 'scripts/check-conformance.sh'
+              - 'scripts/source-revision.sh'
+              - 'proofs/lean-toolchain'
+              - 'proofs/Required.lean.in'
+              - 'crates/tracen_verify/**/*.lean'
               - 'crates/**/*.tracker'
               - 'crates/**/*.json'
               - 'crates/**/tests/**'
@@ -83,13 +89,56 @@ jobs:
         with:
           token: ${{ github.token }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: taiki-e/install-action@just
+
+      # Approval-only edits can fail the tests. Show their impact first.
+      - name: Review business behavior against the base revision
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff "$BASE" -- crates/tracen_pack/tests/fixtures/generated-packs/inventory.json
+          just policy-diff "$BASE"
 
       - name: Test minimum supported Rust
         run: |
           rustup toolchain install 1.89.0 --profile minimal
           cargo +1.89.0 test --workspace --locked
           cargo +1.89.0 test --locked --manifest-path crates/tracen_pack/tests/fixtures/generated-packs/Cargo.toml
+
+      - name: Check numeric seeds with consumer-enabled JSON precision
+        run: |
+          cargo +1.89.0 test --locked -p tracen_verify --features serde_json/arbitrary_precision
+          cargo +1.89.0 test --locked --manifest-path crates/tracen_pack/tests/fixtures/generated-packs/Cargo.toml --features serde_json/arbitrary_precision
+
+      - name: Verify compiled policies and generated contracts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tracen-ts" --ignore-scripts --no-audit typescript@5.9.3
+          just conformance "$RUNNER_TEMP/tracen-ts/node_modules/.bin/tsc"
+
+      - name: Verify proposals are complete and never reused
+        run: |
+          proposal="$RUNNER_TEMP/tracen-proposals/survey"
+          just policy-propose "$proposal"
+          diff -r crates/tracen_pack/tests/fixtures/generated-packs/approved "$proposal/approved"
+          if just policy-propose "$proposal"; then
+            echo "Unexpectedly reused an existing proposal" >&2
+            exit 1
+          fi
+
+      - name: Verify release workload budgets
+        run: just verify-performance
+
+      - name: Check Lean model and observations from the compiled pack
+        run: |
+          set -euo pipefail
+          version="$(cut -d: -f2 proofs/lean-toolchain)"
+          name="lean-${version#v}-linux"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/leanprover/lean4/releases/download/$version/$name.tar.zst" \
+            | tar --zstd -x -C "$RUNNER_TEMP"
+          just prove "$RUNNER_TEMP/$name/bin/lean"
 
       - name: Rust fmt
         run: just fmt-check

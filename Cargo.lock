@@ -657,7 +657,7 @@ dependencies = [
 
 [[package]]
 name = "tracen"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "tracen_analytics",
  "tracen_catalog",
@@ -673,8 +673,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tracen-policy-diff"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracen_verify",
+]
+
+[[package]]
 name = "tracen_analytics"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -683,7 +693,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_catalog"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -692,7 +702,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_dsl"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -701,7 +711,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_engine"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -713,7 +723,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_eval"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -724,7 +734,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_export"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -733,7 +743,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_ffi"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde_json",
  "tracen_ffi_core",
@@ -741,7 +751,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_ffi_core"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -754,7 +764,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_ir"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "blake3",
  "serde",
@@ -765,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_pack"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -780,7 +790,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_pack_codegen"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "handlebars",
  "serde",
@@ -789,6 +799,21 @@ dependencies = [
  "thiserror",
  "tracen_dsl",
  "tracen_ir",
+]
+
+[[package]]
+name = "tracen_verify"
+version = "2.3.0"
+dependencies = [
+ "blake3",
+ "serde",
+ "serde_json",
+ "syn 2.0.119",
+ "tempfile",
+ "thiserror",
+ "tracen_dsl",
+ "tracen_ir",
+ "tracen_pack_codegen",
 ]
 
 [[package]]

@@ -499,11 +499,12 @@ dependencies = [
  "serde_json",
  "tracen_ir",
  "tracen_pack",
+ "tracen_verify",
 ]
 
 [[package]]
 name = "tracen_analytics"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -512,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_dsl"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -521,7 +522,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_engine"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -533,7 +534,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_eval"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -544,7 +545,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_ir"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "blake3",
  "serde",
@@ -555,7 +556,7 @@ dependencies = [
 
 [[package]]
 name = "tracen_pack"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -569,13 +570,25 @@ dependencies = [
 
 [[package]]
 name = "tracen_pack_codegen"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "handlebars",
  "serde",
  "serde_json",
  "thiserror",
  "tracen_ir",
+]
+
+[[package]]
+name = "tracen_verify"
+version = "2.3.0"
+dependencies = [
+ "blake3",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tracen_ir",
+ "tracen_pack_codegen",
 ]
 
 [[package]]

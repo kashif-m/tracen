@@ -1,0 +1,50 @@
+-- Checked independently of the declarations in the generated evidence.
+open Tracen in
+example : ∀ x : Field, inspect x = 0 ↔ valid x := clear_iff_valid
+
+open Tracen in
+example : ∀ xs : List Field, (xs.map inspect).all (· == 0) = true ↔
+    ∀ x ∈ xs, valid x := all_fields
+
+open Tracen in
+example : ∀ flags : List Bool, positive flags = true ↔
+    ∃ b ∈ flags, b = true := any_positive
+
+run_cmd do
+  for proof in [``Tracen.clear_iff_valid, ``Tracen.all_fields, ``Tracen.any_positive] do
+    for dep in ← Lean.collectAxioms proof do
+      unless dep == ``propext || dep == ``Quot.sound do
+        throwError "{proof} depends on unexpected axiom {dep}"
+
+-- The proof runner checks elaborated data, including the identity of each
+-- numeric policy. The domain comes from the independently checked inventory.
+private def inputs : Nat → List (List Bool)
+  | 0 => [[]]
+  | n + 1 =>
+    let rest := inputs n
+    rest.map (false :: ·) ++ rest.map (true :: ·)
+
+private def fieldsComplete : Bool :=
+  fieldRows.map (fun (p, e, s, g, _) => [p, e, s, g]) == inputs 4
+
+private def numericComplete : Bool :=
+  numericRows.map (fun (name, rows) => (name, rows.map Prod.fst)) ==
+    numericDomains.map (fun (name, width) => (name, inputs width))
+
+private def fieldsAgree : Bool :=
+  fieldRows.all fun (p, e, s, g, code) => Tracen.agrees p e s g code
+
+private def numericAgree : Bool :=
+  numericRows.all fun (_, rows) => rows.all fun (flags, result) =>
+    Tracen.positive flags == result
+
+-- A single supported eight-field policy already has 256 Boolean rows.
+set_option maxRecDepth 4096
+set_option maxHeartbeats 800000
+
+example : fieldsComplete = true := by decide
+example : numericComplete = true := by decide
+example : fieldsAgree = true := by decide
+example : numericAgree = true := by decide
+
+#eval IO.println s!"Observation count: {fieldRows.length + (numericRows.map (·.2.length)).sum}"

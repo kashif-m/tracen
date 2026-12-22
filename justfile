@@ -1,5 +1,5 @@
 set shell := ["bash", "-c"]
-publish_order := "tracen_ir tracen_analytics tracen_catalog tracen_dsl tracen_eval tracen_export tracen_pack_codegen tracen_engine tracen_pack tracen_ffi_core tracen_ffi tracen"
+publish_order := "tracen_ir tracen_analytics tracen_catalog tracen_dsl tracen_eval tracen_export tracen_pack_codegen tracen_verify tracen_engine tracen_pack tracen_ffi_core tracen_ffi tracen"
 
 # Default target prints available recipes.
 default:
@@ -118,6 +118,7 @@ workflow-ts-check:
 
 workflow-scripts-check:
 	bash -n scripts/*.sh
+	bash scripts/test-source-revision.sh
 	just --list >/dev/null
 
 workflow-ci-result changes rust scripts ts audit:
@@ -148,9 +149,44 @@ publish-all:
 release-check: check publish-dry-run
 
 # Compile generated fixture adapters and strictly type-check their TS contracts.
+[positional-arguments]
 conformance ts_compiler="tsc":
+    bash scripts/check-conformance.sh "$1"
+
+# Generate a separate proposal after checking the compiled validators.
+[positional-arguments]
+policy-propose directory:
     #!/usr/bin/env bash
     set -euo pipefail
-    generated_dir="$(pwd)/target/conformance-ts"
-    TRACEN_CONFORMANCE_TS_DIR="$generated_dir" cargo test --locked --manifest-path crates/tracen_pack/tests/fixtures/generated-packs/Cargo.toml
-    "{{ts_compiler}}" --strict --noEmit --skipLibCheck --target ES2020 --moduleResolution node "$generated_dir"/*.ts
+    case "$1" in /*) out="$1";; *) out="$PWD/$1";; esac
+    if [[ -e "$out" || -L "$out" ]]; then
+        echo "Proposal destination already exists: $out" >&2
+        exit 1
+    fi
+    receipt="$(mktemp)"
+    trap 'rm -f -- "$receipt"' EXIT
+    TRACEN_PROPOSAL_RECEIPT="$receipt" TRACEN_CANDIDATES="$out" cargo test --locked --manifest-path crates/tracen_pack/tests/fixtures/generated-packs/Cargo.toml survey::tests::propose_policies -- --ignored --exact
+    grep -qx complete "$receipt" || { echo "No completed proposal from this run" >&2; exit 1; }
+
+[positional-arguments]
+policy-diff base="HEAD" tables="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    fixture="crates/tracen_pack/tests/fixtures/generated-packs"
+    cargo run --locked --quiet -p tracen-policy-diff -- "$1" "${2:-$fixture/approved}"
+
+# Check the generic model against generated Rust observations.
+[positional-arguments]
+prove compiler="lean":
+    bash scripts/check-proofs.sh "$1"
+
+# Compare optimized host batch means with explicit regression budgets.
+verify-performance:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p target
+    report="$(mktemp "$PWD/target/performance.XXXXXX")"
+    TRACEN_PERF_REPORT="$report" cargo test --release --locked --manifest-path crates/tracen_pack/tests/fixtures/generated-packs/Cargo.toml survey::tests::release_budget -- --ignored --exact
+    test -s "$report"
+    mv "$report" target/verification-performance.json
+    cat target/verification-performance.json

@@ -1,0 +1,31 @@
+{
+  "semantics": "any-positive-v1",
+  "policy": "effort",
+  "input": "Effort",
+  "fields": [
+    {
+      "name": "minutes",
+      "kind": "float"
+    },
+    {
+      "name": "steps",
+      "kind": "int"
+    }
+  ],
+  "classes": [
+    "absent",
+    "negative",
+    "zero",
+    "positive"
+  ],
+  "accepted": [
+    3,
+    7,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "cases": 16
+}

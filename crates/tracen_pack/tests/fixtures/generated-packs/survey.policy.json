@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "policies": [
+    {
+      "name": "submission",
+      "input": "Survey",
+      "allowed": { "from": "enabled" },
+      "required": { "when": "submitted", "except": ["comment"] }
+    },
+    {
+      "name": "rating_only",
+      "input": "Survey",
+      "allowed": ["rating"],
+      "required": { "only": ["rating"] }
+    }
+  ]
+}

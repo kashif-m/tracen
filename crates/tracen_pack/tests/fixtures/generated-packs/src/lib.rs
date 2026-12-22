@@ -79,3 +79,4 @@ fn enum_wire_names_follow_the_dsl_exactly() {
         assert!(runtime.pack_query(&[], 0, &serde_json::json!([]), &query.to_string()).is_err());
     }
 }
+mod survey;

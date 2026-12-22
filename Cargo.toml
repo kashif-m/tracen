@@ -13,6 +13,8 @@ members = [
     "crates/tracen_export",
     "crates/tracen_pack_codegen",
     "crates/tracen_pack",
+    "crates/tracen_verify",
+    "crates/tracen_policy_diff",
 ]
 
 [workspace.package]
@@ -51,3 +53,4 @@ tracen_ffi_core = { version = "2.2.0", path = "crates/tracen_ffi_core" }
 tracen_ir = { version = "2.2.0", path = "crates/tracen_ir" }
 tracen_pack = { version = "2.2.0", path = "crates/tracen_pack" }
 tracen_pack_codegen = { version = "2.2.0", path = "crates/tracen_pack_codegen" }
+tracen_verify = { version = "2.2.0", path = "crates/tracen_verify" }

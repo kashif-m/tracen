@@ -1,0 +1,22 @@
+tracker "survey" v1 {
+ fields {
+  day_bucket: int optional
+  score: int
+ }
+ metrics { total = sum(score) over all_time }
+ views { view "daily" {
+  config = {"query_type":"DailyQuery","response_type":"DailyResponse","result_kind":"metric_series","group_by":{"day":{"field":"day_bucket"}},"metrics":{"total":{"metric":"total","label":"Total"}}}
+ } }
+ types {
+  type "Effort" {
+   contract = "domain"
+   emit_rust = true
+   fields = {"minutes":{"type":"float","optional":true},"steps":{"type":"int","optional":true}}
+  }
+  type "Survey" {
+   contract = "domain"
+   emit_rust = true
+   fields = {"rating":{"type":"int","optional":true},"comment":{"type":"text","optional":true}}
+  }
+ }
+}

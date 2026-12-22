@@ -10,6 +10,10 @@ A tracker starts as a small DSL file.
 
 The DSL is compiled during build time and `tracen` generates the Rust and TypeScript artifacts the consuming application integrates with. That keeps the tracking layer in one compiled core instead of reimplementing it across application code.
 
+## Verifying a pack policy
+
+The optional [field presence policy compiler](docs/verification/README.md) generates Rust validators from a JSON companion file. Host tests compare the compiled functions with an independent evaluator across every declared presence combination. Run `just conformance` with TypeScript available to exercise the example pack and its behavior snapshots. The [extended verification guide](docs/verification/next-stages.md) covers joint numeric rules, bounded command histories, Lean proofs and release benchmarks.
+
 ## Running a tracker
 
 At runtime, `tracen` works with the compiled tracker definition and the event log.
@@ -99,6 +103,11 @@ Nix development shell:
 
 - `nix develop`
 - `nix develop -c just check`
+- `nix develop -c just prove` runs the policy proofs with Lean 4.19.0
+
+If Cargo and Just are already installed, `nix shell .#lean -c just prove` loads
+only the pinned Lean toolchain. See the [proof guide](docs/verification/next-stages.md)
+for coverage and version updates.
 
 ## Contributing
 

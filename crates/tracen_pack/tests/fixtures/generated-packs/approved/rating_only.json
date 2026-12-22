@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "semantics": "presence-v1",
+  "policy": "rating_only",
+  "input": "Survey",
+  "parameters": {},
+  "columns": [
+    []
+  ],
+  "fields": {
+    "comment": {
+      "type": "text",
+      "states": [
+        "forbidden"
+      ]
+    },
+    "rating": {
+      "type": "int",
+      "states": [
+        "required"
+      ]
+    }
+  }
+}

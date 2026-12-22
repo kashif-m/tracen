@@ -499,6 +499,7 @@ dependencies = [
  "serde_json",
  "tracen_ir",
  "tracen_pack",
+ "tracen_verify",
 ]
 
 [[package]]
@@ -576,6 +577,18 @@ dependencies = [
  "serde_json",
  "thiserror",
  "tracen_ir",
+]
+
+[[package]]
+name = "tracen_verify"
+version = "2.2.0"
+dependencies = [
+ "blake3",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tracen_ir",
+ "tracen_pack_codegen",
 ]
 
 [[package]]

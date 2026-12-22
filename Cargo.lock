@@ -673,6 +673,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tracen-policy-diff"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracen_verify",
+]
+
+[[package]]
 name = "tracen_analytics"
 version = "2.2.0"
 dependencies = [
@@ -789,6 +799,21 @@ dependencies = [
  "thiserror",
  "tracen_dsl",
  "tracen_ir",
+]
+
+[[package]]
+name = "tracen_verify"
+version = "2.2.0"
+dependencies = [
+ "blake3",
+ "serde",
+ "serde_json",
+ "syn 2.0.119",
+ "tempfile",
+ "thiserror",
+ "tracen_dsl",
+ "tracen_ir",
+ "tracen_pack_codegen",
 ]
 
 [[package]]

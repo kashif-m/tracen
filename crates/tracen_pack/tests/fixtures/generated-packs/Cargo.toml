@@ -15,3 +15,7 @@ tracen_ir = { path = "../../../../tracen_ir" }
 
 [build-dependencies]
 tracen_pack = { path = "../../.." }
+tracen_verify = { path = "../../../../tracen_verify" }
+
+[dev-dependencies]
+tracen_verify = { path = "../../../../tracen_verify" }

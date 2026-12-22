@@ -1,3 +1,10 @@
+## [2.3.0] - 2026-12-22
+
+### Changes
+
+- feat: add exhaustive business policy verification for packs (#14)
+- chore(changelog): append release notes for 2.2.0 (#12)
+
 ## [2.2.0] - 2026-12-12
 
 ### Changes
